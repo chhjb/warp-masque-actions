@@ -1,0 +1,10 @@
+自用说明（本仓库已是你的 fork，Actions 需在网页打开一次）：
+
+1. 打开 https://github.com/chhjb/warp-masque-actions/actions
+2. 若提示 enable workflows，点允许
+3. 左侧选「生成 WARP MASQUE 配置」→ Run workflow
+4. 跑完打开该次运行，底部 Artifacts 下载 warp-masque-config
+5. 解压后用 warp-masque.yaml（需 mihomo Alpha 内核）
+
+最近一次成功运行可在 Actions 历史里点开下载。
+套娃（Opera over MASQUE）同理选对应 workflow。
