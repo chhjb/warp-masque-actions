@@ -10,16 +10,23 @@ on:
       retention_days:
         description: artifact 保留天数
         required: false
-        default: '7'
+        default: '14'
+  # 每周一 UTC 03:00 自动生成一份（需仓库已启用 Actions）
+  schedule:
+    - cron: '0 3 * * 1'
 
 permissions:
   contents: read
+
+concurrency:
+  group: warp-masque-gen
+  cancel-in-progress: true
 
 jobs:
   generate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v4
 
       - name: 下载 usque
         run: |
@@ -27,11 +34,11 @@ jobs:
           VER=$(curl -sL https://api.github.com/repos/Diniboy1123/usque/releases/latest \
                 | jq -r '.tag_name' | sed 's/^v//')
           echo "usque 版本 $VER"
+          echo "USQUE_VER=$VER" >> "$GITHUB_ENV"
           curl -sL -o usque.zip \
             "https://github.com/Diniboy1123/usque/releases/download/v${VER}/usque_${VER}_linux_amd64.zip"
           unzip -oq usque.zip
           chmod +x usque
-          # 没有 config.json 时 usque version 会先打一条 error，不影响结果
           ./usque version 2>/dev/null | grep -i version || true
 
       - name: 注册设备并生成密钥
@@ -39,13 +46,12 @@ jobs:
           set -euo pipefail
           ./usque register -a -n "${{ github.event.inputs.device_name || 'gh-actions' }}"
           test -s config.json
-          # 只打印非敏感字段，密钥不进日志
           python3 - <<'PY'
           import json
           c = json.load(open("config.json"))
-          print("endpoint_v4 =", c["endpoint_v4"])
-          print("endpoint_v6 =", c["endpoint_v6"])
-          print("内网地址 =", c["ipv4"], "/", c["ipv6"])
+          print("endpoint_v4 =", c.get("endpoint_v4"))
+          print("endpoint_v6 =", c.get("endpoint_v6"))
+          print("内网地址 =", c.get("ipv4"), "/", c.get("ipv6"))
           PY
 
       - name: 生成 mihomo 配置
@@ -56,12 +62,15 @@ jobs:
           set -euo pipefail
           URL=$(curl -sL https://api.github.com/repos/MetaCubeX/mihomo/releases \
                 | grep -o 'https://[^"]*mihomo-linux-amd64-alpha[^"]*\.gz' | head -1)
+          if [ -z "$URL" ]; then
+            echo "未找到 mihomo alpha 下载地址，跳过校验"
+            exit 0
+          fi
           curl -sL -o mihomo.gz "$URL"
           gunzip -f mihomo.gz
           chmod +x mihomo
           mkdir -p check
           cp dist/warp-masque.yaml check/config.yaml
-          # -t 只做配置解析校验，不起服务
           ./mihomo -t -d check
           echo "配置校验通过"
 
@@ -70,12 +79,24 @@ jobs:
           cp config.json dist/usque-config.json
           test -s dist/warp-masque.yaml
           test -s dist/warp-masque-shadowrocket.txt
+          DATE=$(date -u +%Y%m%d)
+          echo "ART_DATE=$DATE" >> "$GITHUB_ENV"
           ls -l dist
 
       - name: 上传 artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v4
         with:
-          name: warp-masque-config
+          name: warp-masque-config-${{ env.ART_DATE || 'latest' }}
           path: dist/
-          retention-days: ${{ github.event.inputs.retention_days || 7 }}
+          retention-days: ${{ github.event.inputs.retention_days || 14 }}
           if-no-files-found: error
+
+      - name: Job summary
+        run: |
+          {
+            echo "## WARP MASQUE 已生成"
+            echo "- Artifact: \`warp-masque-config-${ART_DATE:-latest}\`"
+            echo "- 文件: \`warp-masque.yaml\` / \`warp-masque-shadowrocket.txt\` / \`usque-config.json\`"
+            echo "- 客户端需 **mihomo Alpha** 内核"
+            echo "- 在本页底部 Artifacts 下载解压即可"
+          } >> "$GITHUB_STEP_SUMMARY"

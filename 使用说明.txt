@@ -1,10 +1,19 @@
-自用说明（本仓库已是你的 fork，Actions 需在网页打开一次）：
+WARP MASQUE 配置（自用）
 
+一、生成
 1. 打开 https://github.com/chhjb/warp-masque-actions/actions
-2. 若提示 enable workflows，点允许
-3. 左侧选「生成 WARP MASQUE 配置」→ Run workflow
-4. 跑完打开该次运行，底部 Artifacts 下载 warp-masque-config
-5. 解压后用 warp-masque.yaml（需 mihomo Alpha 内核）
+2. 若提示启用工作流，点允许
+3. 选「生成 WARP MASQUE 配置」→ Run workflow
+4. 也可等每周一 UTC 03:00 自动生成
 
-最近一次成功运行可在 Actions 历史里点开下载。
-套娃（Opera over MASQUE）同理选对应 workflow。
+二、下载
+跑完打开该次运行 → 底部 Artifacts → warp-masque-config-日期
+解压得到：
+  warp-masque.yaml              → Clash Verge / ClashMi 等（mihomo Alpha）
+  warp-masque-shadowrocket.txt  → Shadowrocket 一行一个 masque://
+  usque-config.json             → 原始密钥，勿公开传播
+
+三、注意
+- 稳定版 mihomo 不支持 masque，必须 Alpha
+- 配置含密钥，只放在 Artifact，不要提交进仓库
+- 「Opera over MASQUE」是另一条流水线，按需手动跑
